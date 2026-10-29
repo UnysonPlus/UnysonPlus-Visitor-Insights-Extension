@@ -56,10 +56,11 @@ class FW_VI_Admin_Page {
 
 		$cap = (string) apply_filters( 'fw_ext_visitor_insights_view_cap', 'manage_options' );
 
-		// Someone allowed the reports but not the Unyson+ menu gets a menu of their own.
-		$this->hook = current_user_can( 'manage_options' )
-			? add_submenu_page( self::PARENT_SLUG, __( 'Visitor Insights', 'fw' ), __( 'Visitor Insights', 'fw' ), $cap, self::PAGE_SLUG, array( $this, 'render_page' ) )
-			: add_menu_page( __( 'Visitor Insights', 'fw' ), __( 'Visitor Insights', 'fw' ), $cap, self::PAGE_SLUG, array( $this, 'render_page' ), 'dashicons-chart-area', 3 );
+		// Visitor Insights is an analytics dashboard you visit, not a tool you configure,
+		// so it sits at the TOP LEVEL for everyone, beside the other apps - not inside the
+		// Unyson+ (developer / site-config) menu. Previously admins saw it as a Unyson+
+		// submenu.
+		$this->hook = add_menu_page( __( 'Visitor Insights', 'fw' ), __( 'Visitor Insights', 'fw' ), $cap, self::PAGE_SLUG, array( $this, 'render_page' ), 'dashicons-chart-area', 29 );
 
 		if ( $this->hook ) {
 			FW_VI_App::app()->attach( $this->hook );
