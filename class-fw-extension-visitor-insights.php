@@ -93,6 +93,7 @@ class FW_Extension_Visitor_Insights extends FW_Extension {
 			require_once $dir . 'class-fw-vi-admin-page.php';
 			require_once $dir . 'class-fw-vi-app.php';
 			require_once $dir . 'class-fw-vi-transfer.php';
+			require_once $dir . 'class-fw-vi-transfer-csv.php';
 			require_once $dir . 'class-fw-vi-keywords.php';
 			require_once $dir . 'class-fw-vi-referrers.php';
 			require_once $dir . 'class-fw-vi-map.php';
@@ -100,6 +101,7 @@ class FW_Extension_Visitor_Insights extends FW_Extension {
 			new FW_VI_Dashboard();
 			new FW_VI_Export();
 			new FW_VI_Transfer();
+			new FW_VI_Transfer_CSV();
 			add_action( 'admin_post_' . FW_VI_Visits::EXPORT, array( 'FW_VI_Visits', 'export' ) );
 
 			new FW_VI_Admin_Page( $this );

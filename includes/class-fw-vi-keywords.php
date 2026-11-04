@@ -21,7 +21,12 @@
 class FW_VI_Keywords {
 
 	const CACHE = 'fw_vi_gsc_';
-	const LIMIT = 500;
+	// Google sorts by clicks, so a low limit would cut the pages with many
+	// impressions and few clicks, which are the ones Opportunities looks for.
+	const LIMIT = 5000;
+
+	// Search Console keeps 16 months of data.
+	const HISTORY_DAYS = 480;
 
 	/**
 	 * @return bool Whether Search Console is connected through the SEO extension.
@@ -113,11 +118,16 @@ class FW_VI_Keywords {
 			return null;
 		}
 
-		$days   = max( 1, (int) $days );
-		$before = self::console_range(
-			gmdate( 'Y-m-d', strtotime( $now['from'] ) - $days * DAY_IN_SECONDS ),
-			gmdate( 'Y-m-d', strtotime( $now['from'] ) - DAY_IN_SECONDS )
-		);
+		$days = max( 1, (int) $days );
+
+		// A period before this one that reaches past Search Console's history
+		// would be part empty, and every older term would look like it climbed.
+		$start      = strtotime( $now['from'] ) - $days * DAY_IN_SECONDS;
+		$comparable = $start >= time() - self::HISTORY_DAYS * DAY_IN_SECONDS;
+		$before     = $comparable
+			? self::console_range( gmdate( 'Y-m-d', $start ), gmdate( 'Y-m-d', strtotime( $now['from'] ) - DAY_IN_SECONDS ) )
+			: array( 'ok' => false, 'rows' => array() );
+		$comparable = $comparable && $before['ok'];
 
 		$sum = function ( array $rows ) {
 			$out = array();
@@ -129,7 +139,7 @@ class FW_VI_Keywords {
 		$a     = $sum( $now['rows'] );
 		$b     = $before['ok'] ? $sum( $before['rows'] ) : array();
 		$moves = array();
-		foreach ( array_unique( array_merge( array_keys( $a ), array_keys( $b ) ) ) as $q ) {
+		foreach ( $comparable ? array_unique( array_merge( array_keys( $a ), array_keys( $b ) ) ) : array() as $q ) {
 			$n = $a[ $q ] ?? 0;
 			$p = $b[ $q ] ?? 0;
 			if ( max( $n, $p ) >= 3 && $n !== $p ) {
@@ -166,6 +176,7 @@ class FW_VI_Keywords {
 		} );
 
 		return array(
+			'comparable' => $comparable,
 			'rising'  => array_slice( array_filter( $moves, function ( $m ) { return $m[1] > $m[2]; } ), 0, 10 ),
 			'falling' => array_slice( array_reverse( array_filter( $moves, function ( $m ) { return $m[1] < $m[2]; } ) ), 0, 10 ),
 			'second'  => array_slice( $second, 0, 15 ),
@@ -188,7 +199,7 @@ class FW_VI_Keywords {
 				<div class="fw-vi-card">
 					<h2><?php echo esc_html( $title ); ?></h2>
 					<?php if ( ! $o[ $k ] ) : ?>
-						<p class="description"><?php esc_html_e( 'Nothing moved noticeably against the period before.', 'fw' ); ?></p>
+						<p class="description"><?php echo $o['comparable'] ? esc_html__( 'Nothing moved noticeably against the period before.', 'fw' ) : esc_html__( 'Search Console has no full period before this one to compare with. Choose a shorter range.', 'fw' ); ?></p>
 					<?php else : ?>
 						<table class="widefat striped fw-vi-table">
 							<thead><tr><th><?php esc_html_e( 'Search term', 'fw' ); ?></th><th class="num"><?php esc_html_e( 'Clicks', 'fw' ); ?></th><th class="num"><?php esc_html_e( 'Before', 'fw' ); ?></th></tr></thead>
@@ -368,8 +379,14 @@ class FW_VI_Keywords {
 		}
 
 		if ( ! $gsc['ok'] ) {
-			/* translators: %s: an error code from Search Console */
-			echo '<div class="notice notice-warning inline"><p>' . esc_html( sprintf( __( 'Search Console did not answer (%s). Try again later, or reconnect it in SEO → Search Console.', 'fw' ), $gsc['reason'] ) ) . '</p></div>';
+			$why = array(
+				'noaccess'    => __( 'The connected Google account cannot see this site in Search Console. Add that account to the property in Search Console, or reconnect with one that has access.', 'fw' ),
+				'revoked'     => __( 'Google no longer accepts the connection. Reconnect under SEO → Search Console.', 'fw' ),
+				'ratelimited' => __( 'Google asked to slow down. The keywords will load again in a few minutes.', 'fw' ),
+				'network'     => __( 'This site could not reach Google. It will try again in a few minutes.', 'fw' ),
+				'noproperty'  => __( 'No Search Console property is chosen. Pick one under SEO → Search Console.', 'fw' ),
+			);
+			echo '<div class="notice notice-warning inline"><p>' . esc_html( $why[ $gsc['reason'] ] ?? __( 'Search Console did not answer. Try again later, or reconnect it under SEO → Search Console.', 'fw' ) ) . '</p></div>';
 			return;
 		}
 

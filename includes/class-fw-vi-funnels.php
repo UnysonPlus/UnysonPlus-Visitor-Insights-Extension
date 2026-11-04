@@ -29,6 +29,25 @@ class FW_VI_Funnels {
 	}
 
 	/**
+	 * @param string $name
+	 *
+	 * @return string
+	 */
+	public static function new_id( $name ) {
+		return substr( FW_VI_Goals::key( $name ), 0, 14 ) . '-' . strtolower( wp_generate_password( 4, false, false ) );
+	}
+
+	/**
+	 * @param string $type page or goal
+	 * @param string $val  a path or full address, or a goal
+	 *
+	 * @return array [ type, value ]
+	 */
+	public static function clean_step( $type, $val ) {
+		return array( $type, 'page' === $type ? FW_VI_Goals::clean_pattern( $val ) : FW_VI_Goals::key( $val ) );
+	}
+
+	/**
 	 * Advance visitors through every funnel. Called by the rollup with this
 	 * run's touchpoints, oldest first: [ts, vh, vid, p|g, path|goal, day].
 	 *
@@ -160,13 +179,7 @@ class FW_VI_Funnels {
 					continue;
 				}
 
-				if ( 'page' === $type ) {
-					$val = '/' . ltrim( (string) ( false !== strpos( $val, '://' ) ? wp_parse_url( $val, PHP_URL_PATH ) : $val ), '/' );
-				} else {
-					$val = FW_VI_Goals::key( $val );
-				}
-
-				$steps[] = array( $type, $val );
+				$steps[] = self::clean_step( $type, $val );
 			}
 
 			$steps = array_slice( $steps, 0, self::MAX_STEPS );
@@ -179,7 +192,7 @@ class FW_VI_Funnels {
 				return sprintf( __( 'Up to %d funnels. Remove one first.', 'fw' ), self::MAX );
 			}
 
-			$fid         = substr( FW_VI_Goals::key( $name ), 0, 14 ) . '-' . strtolower( wp_generate_password( 4, false, false ) );
+			$fid         = self::new_id( $name );
 			$all[ $fid ] = array( 'name' => $name, 'steps' => $steps );
 			update_option( self::OPT, $all, false );
 

@@ -44,6 +44,15 @@ class FW_VI_Goals {
 	}
 
 	/**
+	 * @param string $pattern a path or a full address, `*` wildcards allowed
+	 *
+	 * @return string
+	 */
+	public static function clean_pattern( $pattern ) {
+		return '/' . ltrim( (string) ( false !== strpos( $pattern, '://' ) ? wp_parse_url( $pattern, PHP_URL_PATH ) : $pattern ), '/' );
+	}
+
+	/**
 	 * Every goal, enabled or not.
 	 *
 	 * @return array key => { name, type, pattern, enabled }
@@ -260,8 +269,7 @@ class FW_VI_Goals {
 			}
 
 			if ( 'page' === $type ) {
-				$path    = wp_parse_url( $pattern, PHP_URL_PATH );
-				$pattern = '/' . ltrim( (string) ( false !== strpos( $pattern, '://' ) ? $path : $pattern ), '/' );
+				$pattern = self::clean_pattern( $pattern );
 			}
 
 			$goals         = (array) get_option( self::OPT_GOALS, array() );

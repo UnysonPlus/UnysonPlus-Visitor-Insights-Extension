@@ -22,7 +22,8 @@
  * example.com/ lands on the right pages of example.com/blog/ and back; page
  * rows are matched by path and created when missing.
  *
- * The file is JSON, gzipped when the server can. Import reads either.
+ * The file is JSON, gzipped when the server can. Import reads either, and
+ * hands a .csv to FW_VI_Transfer_CSV, the one-list-at-a-time spreadsheet side.
  *
  *   admin-post.php?action=fw_vi_transfer_export&data=1&days=0&_wpnonce=…
  */
@@ -73,13 +74,13 @@ class FW_VI_Transfer {
 		return rtrim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' );
 	}
 
-	private static function relative( $path ) {
+	public static function relative( $path ) {
 		$base = self::base();
 
 		return '' !== $base && 0 === strpos( (string) $path, $base . '/' ) ? substr( $path, strlen( $base ) ) : (string) $path;
 	}
 
-	private static function absolute( $path ) {
+	public static function absolute( $path ) {
 		return self::base() . '/' . ltrim( (string) $path, '/' );
 	}
 
@@ -219,6 +220,10 @@ class FW_VI_Transfer {
 
 		if ( ! $file || ! empty( $file['error'] ) || empty( $file['tmp_name'] ) || ! is_uploaded_file( $file['tmp_name'] ) ) {
 			return array( 'error', __( 'Choose an export file to import.', 'fw' ) );
+		}
+
+		if ( preg_match( '/\.(csv|tsv|txt)$/i', (string) ( $file['name'] ?? '' ) ) ) {
+			return FW_VI_Transfer_CSV::import( $file['tmp_name'], $mode );
 		}
 
 		$raw = (string) file_get_contents( $file['tmp_name'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions
@@ -417,12 +422,14 @@ class FW_VI_Transfer {
 				<p class="description"><?php esc_html_e( 'Not included: session recordings, the daily visitor keys and the collector\'s secrets. A copy makes its own, and recordings stay on the site whose visitors agreed to them.', 'fw' ); ?></p>
 			</div>
 
+			<?php FW_VI_Transfer_CSV::render(); ?>
+
 			<div class="fw-vi-card">
 				<h2><?php esc_html_e( 'Import', 'fw' ); ?></h2>
-				<p><?php esc_html_e( 'Load a file exported from this site or another one. Pages are matched by their address, so history follows a site that moved to a new domain or folder.', 'fw' ); ?></p>
+				<p><?php esc_html_e( 'Load an export file or a spreadsheet, from this site or another one. Pages are matched by their address, so history follows a site that moved to a new domain or folder.', 'fw' ); ?></p>
 				<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( FW_VI_Admin_Page::url( 'transfer' ) ); ?>">
 					<?php call_user_func( $fields, 'import' ); ?>
-					<p><input type="file" name="file" accept=".json,.gz,application/json,application/gzip" required></p>
+					<p><input type="file" name="file" accept=".json,.gz,.csv,application/json,application/gzip,text/csv" required></p>
 					<fieldset>
 						<label><input type="checkbox" name="what[]" value="setup" checked> <?php esc_html_e( 'Setup', 'fw' ); ?></label>
 						&nbsp; <label><input type="checkbox" name="what[]" value="data" checked> <?php esc_html_e( 'Data', 'fw' ); ?></label>
@@ -430,6 +437,7 @@ class FW_VI_Transfer {
 					<fieldset style="margin-top:.8em">
 						<label><input type="radio" name="mode" value="merge" checked> <?php esc_html_e( 'Add to what is here — goals, funnels and days this site already has are kept', 'fw' ); ?></label><br>
 						<label><input type="radio" name="mode" value="replace"> <?php esc_html_e( 'Replace — the file\'s setup wins, and this site\'s data is emptied first', 'fw' ); ?></label>
+						<p class="description"><?php esc_html_e( 'A spreadsheet imports the list it holds, whichever boxes are ticked. Replace makes a goals, funnels or notes list exactly the file. For a daily list it overwrites only the rows the file has, and keeps the rest.', 'fw' ); ?></p>
 					</fieldset>
 					<p><button type="submit" class="button"><span class="dashicons dashicons-upload" style="vertical-align:-4px"></span> <?php esc_html_e( 'Import', 'fw' ); ?></button></p>
 				</form>

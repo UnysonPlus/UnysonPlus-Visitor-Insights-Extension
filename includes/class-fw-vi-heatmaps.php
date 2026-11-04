@@ -74,9 +74,12 @@ class FW_VI_Heatmaps {
 
 		nocache_headers();
 
-		if ( self::framed() ) {
-			show_admin_bar( false );
-		}
+		// Visitors never see the admin bar, so every click was recorded on a page
+		// without it. Showing it here would push the page down under the dots
+		// (32px, 46px on narrow screens) while fixed elements stay put, so no
+		// single offset could line them up. Framed or full screen, the page is
+		// shown as visitors saw it; the overlay's own toolbar has the way out.
+		show_admin_bar( false );
 	}
 
 	/**

@@ -14,6 +14,17 @@ $manifest['description'] = __(
 /**
  * Changelog ----------------------------------------------------------------
  *
+ * 1.0.15 - Spreadsheets on the Import / Export screen. Goals, funnels, chart
+ *          notes, and the daily rows behind traffic, sources and goal
+ *          completions each download as a CSV and load back unchanged, so a
+ *          list can be edited in a spreadsheet and history from another tool
+ *          can be brought in. The heading row says which list a file holds, and
+ *          columns may be reordered. Import reads comma, semicolon and tab
+ *          files, names the first bad line and skips it, and refuses report
+ *          downloads, which are totals for a period and not rows of days. Add
+ *          keeps what is here; Replace makes a setup list exactly the file and
+ *          overwrites only the rows a daily file has.
+ *
  * 1.0.11 - From numbers to answers (Phase 10). Everything about one page: a
  *          view per page (from the Pages list) with its trend, channels,
  *          keywords, referring pages, entry and exit share, the pages visitors
@@ -180,7 +191,7 @@ $manifest['description'] = __(
  *         a live view, and an admin-bar "Heatmap" toggle on the front end.
  */
 
-$manifest['version']    = '1.0.12';
+$manifest['version']    = '1.0.15';
 $manifest['display']    = true;
 $manifest['standalone'] = true;
 $manifest['thumbnail']  = 'thumbnail.svg';
