@@ -21,7 +21,7 @@
 	}
 
 	var L = V.l10n || {};
-	var st = { mode: 'clicks', device: deviceOf(w.innerWidth), days: 30, ch: '' };
+	var st = { mode: 'clicks', device: deviceOf(w.innerWidth), days: '30', from: '', to: '', ch: '' };
 	// Offset from viewport to target-canvas coordinates: 0 on screen, the scroll
 	// position while drawing the whole page for an image export.
 	var OX = 0;
@@ -89,7 +89,7 @@
 
 	function load() {
 		var id = ++req;
-		var url = V.rest + (V.rest.indexOf('?') < 0 ? '?' : '&') + 'path=' + encodeURIComponent(V.path) + '&device=' + st.device + '&days=' + st.days + '&ch=' + encodeURIComponent(st.ch || '');
+		var url = V.rest + (V.rest.indexOf('?') < 0 ? '?' : '&') + 'path=' + encodeURIComponent(V.path) + '&device=' + st.device + '&days=' + st.days + (st.days === 'custom' ? '&from=' + st.from + '&to=' + st.to : '') + '&ch=' + encodeURIComponent(st.ch || '');
 
 		w.fetch(url, { credentials: 'same-origin', headers: { 'X-WP-Nonce': V.nonce } })
 			.then(function (r) {
@@ -146,7 +146,7 @@
 			return { id: id, label: sectionLabel(s, i), reached: r[1], ms: r[2] };
 		});
 
-		var info = { type: 'upvi:info', views: data.views, clicks: totalClicks(), missing: missing, sections: secs };
+		var info = { type: 'upvi:info', views: data.views, low: !!data.low, label: data.label || '', clicks: totalClicks(), missing: missing, sections: secs };
 
 		if (w.parent && w.parent !== w) {
 			w.parent.postMessage(info, w.location.origin);
@@ -154,7 +154,7 @@
 
 		if (toolbar) {
 			toolbar.querySelector('.upvi-tb__info').textContent = data.views
-				? fmt(L.views, data.views.toLocaleString()) + (missing ? ' · ' + fmt(L.missing, missing.toLocaleString()) : '')
+				? fmt(L.views, data.views.toLocaleString()) + (missing ? ' · ' + fmt(L.missing, missing.toLocaleString()) : '') + (data.low && L.low ? ' · ' + L.low : '')
 				: L.none;
 		}
 	}
@@ -513,7 +513,7 @@
 				o.font = '600 15px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
 				var dev = { d: L.desktop, t: L.tablet, m: L.mobile }[st.device] || '';
 				var chn = st.ch && V.channels ? ' · ' + (V.channels[st.ch] || st.ch) : '';
-				o.fillText([L[st.mode] || st.mode, V.path, dev, fmt(L.days, st.days) + chn, fmt(L.views, (data.views || 0).toLocaleString())].join('  ·  '), 16, 28);
+				o.fillText([L[st.mode] || st.mode, V.path, dev, (data.label || fmt(L.days, st.days)) + chn, fmt(L.views, (data.views || 0).toLocaleString())].join('  ·  '), 16, 28);
 				o.drawImage(pageCanvas, 0, head);
 
 				// Draw the map again at page scale, on layers of its own.
@@ -604,7 +604,7 @@
 			s.appendChild(op);
 		});
 		s.addEventListener('change', function () {
-			st[name] = name === 'days' ? parseInt(s.value, 10) : s.value;
+			st[name] = s.value;
 			if (name === 'mode') {
 				draw();
 			} else {
@@ -621,7 +621,7 @@
 
 		toolbar.appendChild(select('mode', [['clicks', L.clicks], ['scroll', L.scroll], ['attention', L.attention], ['elements', L.elements], ['frustration', L.frustration], ['moves', L.moves]], st.mode));
 		toolbar.appendChild(select('device', [['d', L.desktop], ['t', L.tablet], ['m', L.mobile]], st.device));
-		toolbar.appendChild(select('days', [[7, fmt(L.days, 7)], [30, fmt(L.days, 30)], [90, fmt(L.days, 90)], [365, fmt(L.days, 365)]], st.days));
+		toolbar.appendChild(select('days', L.periods || [['7', fmt(L.days, 7)], ['30', fmt(L.days, 30)], ['90', fmt(L.days, 90)], ['365', fmt(L.days, 365)]], st.days));
 
 		if (V.channels) {
 			toolbar.appendChild(select('ch', Object.keys(V.channels).map(function (k) {
@@ -723,10 +723,12 @@
 				if (e.data.type !== 'upvi:show') {
 					return;
 				}
-				var reload = e.data.device !== st.device || e.data.days !== st.days || (e.data.ch || '') !== st.ch || !data;
+				var reload = e.data.device !== st.device || String(e.data.days || st.days) !== String(st.days) || (e.data.from || '') !== st.from || (e.data.to || '') !== st.to || (e.data.ch || '') !== st.ch || !data;
 				st.mode = e.data.mode || st.mode;
 				st.device = e.data.device || st.device;
-				st.days = e.data.days || st.days;
+				st.days = e.data.days ? String(e.data.days) : st.days;
+				st.from = e.data.from || '';
+				st.to = e.data.to || '';
 				st.ch = e.data.ch || '';
 				if (reload) {
 					load();

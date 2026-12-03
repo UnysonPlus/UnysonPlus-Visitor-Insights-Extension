@@ -107,11 +107,18 @@ class FW_VI_Admin_Page {
 	 *
 	 * @return string
 	 */
-	public static function url( $tab = '', array $args = array() ) {
+	public static function url( $tab = '', array $args = array(), $period = null ) {
 		$url = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
 
 		if ( '' !== $tab && 'overview' !== $tab ) {
 			$args['tab'] = $tab;
+		}
+
+		// Links keep the period on screen (the old `days` argument callers
+		// still pass is replaced by it), unless a period is given.
+		if ( $period || FW_VI_Reports::period() ) {
+			unset( $args['days'], $args['from'], $args['to'] );
+			$args = array_merge( $args, FW_VI_Reports::period_args( $period ) );
 		}
 
 		return $args ? add_query_arg( $args, $url ) : $url;
@@ -131,9 +138,11 @@ class FW_VI_Admin_Page {
 	 * @return int
 	 */
 	private function days() {
-		$days = isset( $_GET['days'] ) ? (int) $_GET['days'] : 30; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! FW_VI_Reports::period() ) {
+			FW_VI_Reports::use_period( FW_VI_Reports::from_request() );
+		}
 
-		return in_array( $days, self::RANGES, true ) ? $days : 30;
+		return FW_VI_Reports::period()['days'];
 	}
 
 	/**
@@ -169,6 +178,7 @@ class FW_VI_Admin_Page {
 				'section'   => __( 'Section', 'fw' ),
 				'none'      => __( 'No data for this page, device and period yet.', 'fw' ),
 				'views'     => __( '%s page views', 'fw' ),
+				'low'       => __( 'Under 100 page views: too few for a reliable map, so read it with care.', 'fw' ),
 				'missing'   => __( '%s clicks landed on elements that are no longer on this page.', 'fw' ),
 				'noSection' => __( 'This page has no builder sections.', 'fw' ),
 				'visitors'  => __( 'page views in the last 5 minutes', 'fw' ),
@@ -205,7 +215,8 @@ class FW_VI_Admin_Page {
 					FW_VI_Cache::purge(); // the variant CSS sits in cached pages
 				}
 				$this->notice( 'success', esc_html( $message ) );
-				$this->redirect( self::url( $tab, array( 'days' => $this->days() ) ) );
+				$extra = ( 'experiments' === $tab && method_exists( 'FW_VI_Experiments', 'redirect_args' ) ) ? FW_VI_Experiments::redirect_args() : array();
+				$this->redirect( self::url( $tab, array_merge( array( 'days' => $this->days() ), $extra ) ) );
 			}
 		}
 
@@ -297,7 +308,8 @@ class FW_VI_Admin_Page {
 		$tab = $this->tab();
 
 		ob_start();
-		if ( in_array( $tab, array( 'overview', 'map', 'page', 'keywords', 'referrers', 'paths', 'outbound', 'bots', 'pages', 'goals', 'funnels', 'forms', 'search', 'frustration', 'performance' ), true ) ) {
+		$this->days(); // sets the period every report reads
+		if ( in_array( $tab, array( 'overview', 'map', 'page', 'keywords', 'referrers', 'paths', 'outbound', 'bots', 'pages', 'heatmaps', 'goals', 'funnels', 'forms', 'search', 'frustration', 'performance' ), true ) ) {
 			$this->render_range( $tab );
 		}
 
@@ -412,18 +424,82 @@ class FW_VI_Admin_Page {
 		}
 	}
 
+	/**
+	 * The date picker: a button naming the period, opening the quick picks and
+	 * a calendar (static/js/admin/admin.js builds the calendar from data-picker).
+	 *
+	 * @param string $tab
+	 */
 	private function render_range( $tab ) {
-		$days = $this->days();
-		echo '<span class="fw-vi-range">';
-		foreach ( self::RANGES as $d ) {
-			printf(
-				'<a href="%1$s" class="%2$s">%3$s</a>',
-				esc_url( self::url( $tab, array_filter( array( 'days' => $d, 'device' => isset( $_GET['device'] ) ? sanitize_key( wp_unslash( $_GET['device'] ) ) : '', 'pid' => isset( $_GET['pid'] ) ? absint( $_GET['pid'] ) : 0, 'entry' => isset( $_GET['entry'] ) ? absint( $_GET['entry'] ) : 0, 'ch' => isset( $_GET['ch'] ) ? sanitize_key( wp_unslash( $_GET['ch'] ) ) : '' ) ) ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$d === $days ? 'is-active' : '',
-				esc_html( 365 === $d ? __( '12 months', 'fw' ) : sprintf( _n( '%d day', '%d days', $d, 'fw' ), $d ) )
-			);
+		$this->days();
+		$period = FW_VI_Reports::period();
+
+		// What else the screen is filtered by stays when the period changes.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
+		$keep = array_filter( array(
+			'device' => isset( $_GET['device'] ) ? sanitize_key( wp_unslash( $_GET['device'] ) ) : '',
+			'pid'    => isset( $_GET['pid'] ) ? absint( $_GET['pid'] ) : 0,
+			'entry'  => isset( $_GET['entry'] ) ? absint( $_GET['entry'] ) : 0,
+			'ch'     => isset( $_GET['ch'] ) ? sanitize_key( wp_unslash( $_GET['ch'] ) ) : '',
+			'path'   => isset( $_GET['path'] ) ? sanitize_text_field( wp_unslash( $_GET['path'] ) ) : '',
+			'mode'   => isset( $_GET['mode'] ) ? sanitize_key( wp_unslash( $_GET['mode'] ) ) : '',
+		) );
+		$edited = 'heatmaps' === $tab && isset( $_GET['days'] ) && 'edited' === $_GET['days'];
+		// phpcs:enable
+
+		$presets = array();
+		foreach ( FW_VI_Reports::presets() as $key => $label ) {
+			$presets[] = array( (string) $key, $label, self::url( $tab, $keep, FW_VI_Reports::resolve( $key ) ) );
 		}
-		echo '</span>';
+		if ( 'heatmaps' === $tab ) {
+			$presets[] = array( 'edited', __( 'Since the page was last edited', 'fw' ), add_query_arg( 'days', 'edited', self::url( $tab, $keep, FW_VI_Reports::resolve( '30' ) ) ) );
+		}
+
+		global $wpdb;
+		$first = FW_VI_Reports::first_day();
+		$data  = $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT day FROM ' . FW_VI_Installer::table( 'views' ) . ' WHERE page_id = 0 AND day >= %s', $first ) ); // phpcs:ignore WordPress.DB
+		$days  = array();
+		for ( $i = 0; $i < 7; $i++ ) {
+			$days[] = date_i18n( 'D', strtotime( 'Sunday +' . $i . ' days' ) );
+		}
+		$months = array();
+		for ( $i = 1; $i <= 12; $i++ ) {
+			$months[] = date_i18n( 'F', mktime( 12, 0, 0, $i, 1, 2000 ) );
+		}
+
+		$config = array(
+			'key'      => $edited ? 'edited' : $period['key'],
+			'from'     => $period['from'],
+			'to'       => $period['to'],
+			'min'      => $first,
+			'max'      => wp_date( 'Y-m-d' ),
+			'presets'  => $presets,
+			'data'     => $data,
+			'url'      => self::url( $tab, $keep, FW_VI_Reports::resolve( 'custom', $period['from'], $period['to'] ) ),
+			'weekDays' => $days,
+			'months'   => $months,
+			'firstDay' => (int) get_option( 'start_of_week', 0 ),
+			'l10n'     => array(
+				'apply'   => __( 'Apply', 'fw' ),
+				'cancel'  => __( 'Cancel', 'fw' ),
+				'prev'    => __( 'Earlier month', 'fw' ),
+				'next'    => __( 'Later month', 'fw' ),
+				'start'   => __( 'Pick the first day.', 'fw' ),
+				'end'     => __( 'Now pick the last day, or Apply for one day.', 'fw' ),
+				'hasData' => __( 'Days with visits are underlined.', 'fw' ),
+				/* translators: %s: a date */
+				'kept'    => sprintf( __( 'This site keeps reports from %s.', 'fw' ), date_i18n( get_option( 'date_format' ), strtotime( $first . ' 12:00:00' ) ) ),
+			),
+		);
+		?>
+		<span class="fw-vi-picker" data-picker="<?php echo esc_attr( wp_json_encode( $config ) ); ?>">
+			<button type="button" class="fw-vi-picker__btn" aria-haspopup="dialog" aria-expanded="false">
+				<span class="dashicons dashicons-calendar-alt" aria-hidden="true"></span>
+				<span class="fw-vi-picker__label"><?php echo esc_html( $edited ? __( 'Since the page was last edited', 'fw' ) : $period['label'] ); ?></span>
+				<span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span>
+			</button>
+		</span>
+		<?php
 	}
 
 	private function render_empty() {
@@ -467,7 +543,7 @@ class FW_VI_Admin_Page {
 				<div class="fw-vi-tile"><span><?php echo esc_html( $t[0] ); ?></span><strong><?php echo esc_html( $t[1] ); ?></strong><?php echo isset( $t[2] ) ? wp_kses_post( $t[2] ) : ''; ?></div>
 			<?php endforeach; ?>
 		</div>
-		<p class="fw-vi-compare-note"><?php echo esc_html( sprintf( __( 'Changes compare with the %d days before.', 'fw' ), $days ) ); ?></p>
+		<p class="fw-vi-compare-note"><?php echo esc_html( sprintf( _n( 'Changes compare with the day before.', 'Changes compare with the %d days before.', $days, 'fw' ), $days ) ); ?></p>
 
 		<div class="fw-vi-card"><?php self::chart( FW_VI_Reports::series( $days ), FW_VI_Annotations::in_range( $days ) ); ?></div>
 		<?php FW_VI_Annotations::render_form( $days, array( $this, 'form_fields' ) ); ?>
@@ -559,7 +635,7 @@ class FW_VI_Admin_Page {
 			} );
 		}
 
-		echo '<form method="get" class="fw-vi-filter"><input type="hidden" name="page" value="' . esc_attr( self::PAGE_SLUG ) . '"><input type="hidden" name="tab" value="pages"><input type="hidden" name="days" value="' . (int) $days . '">';
+		echo '<form method="get" class="fw-vi-filter"><input type="hidden" name="page" value="' . esc_attr( self::PAGE_SLUG ) . '"><input type="hidden" name="tab" value="pages">' . FW_VI_Reports::period_inputs();
 		echo '<label>' . esc_html__( 'Visits from', 'fw' ) . ' <select name="ch" onchange="this.form.submit()"><option value="">' . esc_html__( 'All channels', 'fw' ) . '</option>';
 		foreach ( FW_VI_Channels::labels() as $k => $label ) {
 			printf( '<option value="%s"%s>%s</option>', esc_attr( $k ), selected( $ch, $k, false ), esc_html( $label ) );
@@ -809,10 +885,15 @@ class FW_VI_Admin_Page {
 		$path = '/' . ltrim( $path, '/' );
 		?>
 		<?php $mode = isset( $_GET['mode'] ) && in_array( $_GET['mode'], array( 'clicks', 'scroll', 'attention', 'elements', 'frustration', 'moves' ), true ) ? sanitize_key( $_GET['mode'] ) : 'clicks'; // phpcs:ignore WordPress.Security ?>
-		<div class="fw-vi-hm" data-src="<?php echo esc_url( FW_VI_Heatmaps::view_url( $path, true ) ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>">
+		<?php
+		$hp     = FW_VI_Reports::period();
+		$edited = isset( $_GET['days'] ) && 'edited' === $_GET['days']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		?>
+		<div class="fw-vi-hm" data-src="<?php echo esc_url( FW_VI_Heatmaps::view_url( $path, true ) ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-days="<?php echo esc_attr( $edited ? 'edited' : ( 'custom' === $hp['key'] ? 'custom' : $hp['key'] ) ); ?>" data-from="<?php echo esc_attr( $hp['from'] ); ?>" data-to="<?php echo esc_attr( $hp['to'] ); ?>">
 			<form class="fw-vi-hm__bar" method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
 				<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE_SLUG ); ?>">
 				<input type="hidden" name="tab" value="heatmaps">
+				<?php echo $edited ? '<input type="hidden" name="days" value="edited">' : FW_VI_Reports::period_inputs(); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 				<label><span class="screen-reader-text"><?php esc_html_e( 'Page', 'fw' ); ?></span>
 					<select name="path" onchange="this.form.submit()">
 						<?php if ( ! wp_list_filter( $pages, array( 'path' => $path ) ) ) : ?>
@@ -847,14 +928,6 @@ class FW_VI_Admin_Page {
 					<select data-name="ch" title="<?php esc_attr_e( 'Only visits from this channel (counted from Visitor Insights 1.0.6 on)', 'fw' ); ?>">
 						<?php foreach ( FW_VI_Heatmaps::channel_choices() as $k => $label ) : ?>
 							<option value="<?php echo esc_attr( $k ); ?>"><?php echo esc_html( $label ); ?></option>
-						<?php endforeach; ?>
-					</select>
-				</label>
-
-				<label><span class="screen-reader-text"><?php esc_html_e( 'Period', 'fw' ); ?></span>
-					<select data-name="days">
-						<?php foreach ( self::RANGES as $d ) : ?>
-							<option value="<?php echo (int) $d; ?>" <?php selected( 30, $d ); ?>><?php echo esc_html( 365 === $d ? __( 'Last 12 months', 'fw' ) : sprintf( __( 'Last %d days', 'fw' ), $d ) ); ?></option>
 						<?php endforeach; ?>
 					</select>
 				</label>

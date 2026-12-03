@@ -9,11 +9,156 @@
 class FW_VI_Reports {
 
 	/**
+	 * The period the screens show, set once per request from the address
+	 * (`days` = today / yesterday / a number of days, or `from` + `to`). While
+	 * it is set, range() and previous_range() return it whatever number of
+	 * days they are passed, so every report follows the one picker.
+	 *
+	 * @var array|null { key, from, to, days, label }
+	 */
+	private static $period = null;
+
+	/** The longest range that can be picked. */
+	const MAX_DAYS = 730;
+
+	/**
+	 * @return array key => label, in menu order
+	 */
+	public static function presets() {
+		return array(
+			'today'     => __( 'Today', 'fw' ),
+			'yesterday' => __( 'Yesterday', 'fw' ),
+			'7'         => __( 'Last 7 days', 'fw' ),
+			'30'        => __( 'Last 30 days', 'fw' ),
+			'90'        => __( 'Last 90 days', 'fw' ),
+			'365'       => __( 'Last 12 months', 'fw' ),
+		);
+	}
+
+	/**
+	 * The earliest day the site still keeps.
+	 *
+	 * @return string Y-m-d
+	 */
+	public static function first_day() {
+		return wp_date( 'Y-m-d', time() - ( max( 30, (int) FW_VI_Settings::get()['retention_days'] ) - 1 ) * DAY_IN_SECONDS );
+	}
+
+	/**
+	 * @param string $key  today / yesterday / a number of days / custom
+	 * @param string $from Y-m-d, for custom
+	 * @param string $to   Y-m-d, for custom
+	 *
+	 * @return array { key, from, to, days, label }
+	 */
+	public static function resolve( $key, $from = '', $to = '' ) {
+		$today   = wp_date( 'Y-m-d' );
+		$presets = self::presets();
+		$key     = (string) $key;
+		$is_date = function ( $d ) {
+			return (bool) preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', (string) $d, $m ) && checkdate( (int) $m[2], (int) $m[3], (int) $m[1] );
+		};
+
+		if ( 'custom' === $key && $is_date( $from ) && $is_date( $to ) ) {
+			if ( $from > $to ) {
+				list( $from, $to ) = array( $to, $from );
+			}
+			$to   = min( $to, $today );
+			$from = max( min( $from, $to ), wp_date( 'Y-m-d', strtotime( $to . ' 12:00:00' ) - ( self::MAX_DAYS - 1 ) * DAY_IN_SECONDS ) );
+		} elseif ( 'today' === $key ) {
+			$from = $to = $today;
+		} elseif ( 'yesterday' === $key ) {
+			$from = $to = wp_date( 'Y-m-d', time() - DAY_IN_SECONDS );
+		} else {
+			$key  = isset( $presets[ $key ] ) ? $key : '30';
+			$from = wp_date( 'Y-m-d', time() - ( (int) $key - 1 ) * DAY_IN_SECONDS );
+			$to   = $today;
+		}
+
+		$days = (int) round( ( strtotime( $to . ' 12:00:00' ) - strtotime( $from . ' 12:00:00' ) ) / DAY_IN_SECONDS ) + 1;
+
+		if ( 'custom' === $key ) {
+			$fmt   = function ( $d, $year ) {
+				return date_i18n( $year ? 'M j, Y' : 'M j', strtotime( $d . ' 12:00:00' ) );
+			};
+			$label = $from === $to ? $fmt( $from, true ) : $fmt( $from, substr( $from, 0, 4 ) !== substr( $to, 0, 4 ) ) . ' – ' . $fmt( $to, true );
+		} else {
+			$label = $presets[ $key ];
+		}
+
+		return array( 'key' => $key, 'from' => $from, 'to' => $to, 'days' => $days, 'label' => $label );
+	}
+
+	/**
+	 * The period asked for in the address of this request.
+	 *
+	 * @return array
+	 */
+	public static function from_request() {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only report filters
+		$from = isset( $_GET['from'] ) ? sanitize_text_field( wp_unslash( $_GET['from'] ) ) : '';
+		$to   = isset( $_GET['to'] ) ? sanitize_text_field( wp_unslash( $_GET['to'] ) ) : '';
+		$key  = isset( $_GET['days'] ) ? sanitize_key( wp_unslash( $_GET['days'] ) ) : '30';
+		// phpcs:enable
+
+		return '' !== $from && '' !== $to ? self::resolve( 'custom', $from, $to ) : self::resolve( $key );
+	}
+
+	/**
+	 * @param array|null $period from resolve(), or null to go back to plain day counts
+	 */
+	public static function use_period( $period ) {
+		self::$period = $period;
+	}
+
+	/**
+	 * @return array|null
+	 */
+	public static function period() {
+		return self::$period;
+	}
+
+	/**
+	 * What carries the period in a link or a form.
+	 *
+	 * @param array|null $period
+	 *
+	 * @return array days, or from + to
+	 */
+	public static function period_args( $period = null ) {
+		$period = $period ? $period : self::$period;
+
+		if ( ! $period ) {
+			return array();
+		}
+
+		return 'custom' === $period['key'] ? array( 'from' => $period['from'], 'to' => $period['to'] ) : array( 'days' => $period['key'] );
+	}
+
+	/**
+	 * Hidden fields that keep the period when a filter form is sent.
+	 *
+	 * @return string HTML
+	 */
+	public static function period_inputs() {
+		$out = '';
+		foreach ( self::period_args() as $k => $v ) {
+			$out .= '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( $v ) . '">';
+		}
+
+		return $out;
+	}
+
+	/**
 	 * @param int $days
 	 *
 	 * @return array [from, to] as Y-m-d in the site's timezone, inclusive
 	 */
 	public static function range( $days ) {
+		if ( self::$period ) {
+			return array( self::$period['from'], self::$period['to'] );
+		}
+
 		$days = max( 1, (int) $days );
 
 		return array( wp_date( 'Y-m-d', time() - ( $days - 1 ) * DAY_IN_SECONDS ), wp_date( 'Y-m-d' ) );
@@ -38,6 +183,12 @@ class FW_VI_Reports {
 	 * @return array [from, to]
 	 */
 	public static function previous_range( $days ) {
+		if ( self::$period ) {
+			$start = strtotime( self::$period['from'] . ' 12:00:00' );
+
+			return array( wp_date( 'Y-m-d', $start - self::$period['days'] * DAY_IN_SECONDS ), wp_date( 'Y-m-d', $start - DAY_IN_SECONDS ) );
+		}
+
 		$days = max( 1, (int) $days );
 
 		return array( wp_date( 'Y-m-d', time() - ( 2 * $days - 1 ) * DAY_IN_SECONDS ), wp_date( 'Y-m-d', time() - $days * DAY_IN_SECONDS ) );

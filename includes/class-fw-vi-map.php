@@ -109,7 +109,7 @@ class FW_VI_Map {
 		<form method="get" class="fw-vi-filters">
 			<input type="hidden" name="page" value="<?php echo esc_attr( FW_VI_Admin_Page::PAGE_SLUG ); ?>">
 			<input type="hidden" name="tab" value="map">
-			<input type="hidden" name="days" value="<?php echo esc_attr( $days ); ?>">
+			<?php echo FW_VI_Reports::period_inputs(); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 			<label><?php esc_html_e( 'Visits from', 'fw' ); ?>
 				<select name="ch" onchange="this.form.submit()">
 					<option value=""><?php esc_html_e( 'All channels', 'fw' ); ?></option>

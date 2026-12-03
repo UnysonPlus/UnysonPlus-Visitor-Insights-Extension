@@ -36,7 +36,11 @@ class FW_VI_REST {
 			'args'                => array(
 				'path'   => array( 'type' => 'string', 'required' => true ),
 				'device' => array( 'type' => 'string', 'enum' => array( 'd', 't', 'm' ), 'default' => 'd' ),
-				'days'   => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 730, 'default' => 30 ),
+				// A number of days, or today / yesterday / edited.
+				'days'   => array( 'type' => array( 'string', 'integer' ), 'pattern' => '^([0-9]{1,3}|today|yesterday|edited|custom)$', 'minimum' => 1, 'maximum' => 730, 'default' => '30' ),
+				// With days=custom: the first and last day, Y-m-d.
+				'from'   => array( 'type' => 'string', 'pattern' => '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$', 'default' => '' ),
+				'to'     => array( 'type' => 'string', 'pattern' => '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$', 'default' => '' ),
 				'ch'     => array( 'type' => 'string', 'default' => '' ),
 			),
 		) );
@@ -79,8 +83,10 @@ class FW_VI_REST {
 		return rest_ensure_response( FW_VI_Heatmaps::data(
 			(string) $request['path'],
 			(string) $request['device'],
-			(int) $request['days'],
-			isset( FW_VI_Channels::labels()[ $ch ] ) ? $ch : ''
+			(string) $request['days'],
+			isset( FW_VI_Channels::labels()[ $ch ] ) ? $ch : '',
+			(string) $request['from'],
+			(string) $request['to']
 		) );
 	}
 

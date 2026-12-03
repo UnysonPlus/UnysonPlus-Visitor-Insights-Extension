@@ -136,7 +136,98 @@ class FW_VI_Heatmaps {
 			'missing'   => __( '%s clicks landed on elements no longer on this page.', 'fw' ),
 			'close'     => __( 'Close heatmap', 'fw' ),
 			'days'      => __( 'Last %s days', 'fw' ),
+			'low'       => __( 'Under 100 page views: too few for a reliable map, so read it with care.', 'fw' ),
+			'periods'   => self::period_choices(),
 		);
+	}
+
+	/** Below this many page views a map shows chance more than a pattern. */
+	const LOW = 100;
+
+	/**
+	 * @return array period => label, in menu order
+	 */
+	public static function periods() {
+		return array(
+			'today'     => __( 'Today', 'fw' ),
+			'yesterday' => __( 'Yesterday', 'fw' ),
+			'7'         => __( 'Last 7 days', 'fw' ),
+			'30'        => __( 'Last 30 days', 'fw' ),
+			'90'        => __( 'Last 90 days', 'fw' ),
+			'365'       => __( 'Last 12 months', 'fw' ),
+			'edited'    => __( 'Since the page was last edited', 'fw' ),
+		);
+	}
+
+	/**
+	 * The periods as [ value, label ] pairs, for the scripts' menus.
+	 *
+	 * @return array
+	 */
+	public static function period_choices() {
+		$out = array();
+		foreach ( self::periods() as $k => $label ) {
+			$out[] = array( (string) $k, $label );
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Dates for a period. "edited" starts on the day the page's post was last
+	 * modified (site time), so the map shows only the layout it has now; that
+	 * day also holds clicks from before the edit, as days are the smallest unit.
+	 *
+	 * @param string $period
+	 * @param int    $post_id
+	 * @param string $from    Y-m-d, for custom
+	 * @param string $to      Y-m-d, for custom
+	 *
+	 * @return array { period, from, to, label, edited }
+	 */
+	public static function period( $period, $post_id = 0, $from = '', $to = '' ) {
+		$period = (string) $period;
+		$labels = self::periods();
+		$today  = wp_date( 'Y-m-d' );
+
+		if ( 'custom' === $period ) {
+			$p = FW_VI_Reports::resolve( 'custom', $from, $to );
+
+			return array( 'period' => 'custom' === $p['key'] ? 'custom' : $p['key'], 'from' => $p['from'], 'to' => $p['to'], 'label' => $p['label'], 'edited' => '' );
+		}
+
+		if ( 'today' === $period ) {
+			return array( 'period' => $period, 'from' => $today, 'to' => $today, 'label' => $labels[ $period ], 'edited' => '' );
+		}
+
+		if ( 'yesterday' === $period ) {
+			$day = wp_date( 'Y-m-d', time() - DAY_IN_SECONDS );
+
+			return array( 'period' => $period, 'from' => $day, 'to' => $day, 'label' => $labels[ $period ], 'edited' => '' );
+		}
+
+		if ( 'edited' === $period ) {
+			$post = $post_id ? get_post( $post_id ) : null;
+
+			if ( $post ) {
+				$day = (string) get_post_modified_time( 'Y-m-d', false, $post );
+				$day = $day > $today ? $today : $day;
+
+				/* translators: %s: a date */
+				return array( 'period' => $period, 'from' => $day, 'to' => $today, 'label' => sprintf( __( 'Since the last edit (%s)', 'fw' ), date_i18n( get_option( 'date_format' ), strtotime( $day . ' 12:00:00' ) ) ), 'edited' => $day );
+			}
+
+			// An archive, or a page with no post behind it, has no edit date.
+			$period = '30';
+		}
+
+		$days = (int) $period;
+		$days = $days > 0 ? min( 730, $days ) : 30;
+
+		list( $from, $to ) = FW_VI_Reports::range( $days );
+
+		/* translators: %d: number of days */
+		return array( 'period' => (string) $days, 'from' => $from, 'to' => $to, 'label' => isset( $labels[ (string) $days ] ) ? $labels[ (string) $days ] : sprintf( __( 'Last %d days', 'fw' ), $days ), 'edited' => '' );
 	}
 
 	/**
@@ -230,24 +321,37 @@ class FW_VI_Heatmaps {
 	}
 
 	/**
-	 * Everything the overlay draws, for one page, device and period.
+	 * Everything the overlay draws, for one page, device and period, with the
+	 * period's dates and label, and whether there are too few page views to
+	 * trust the map.
 	 *
-	 * @param string $path
-	 * @param string $device d|t|m
-	 * @param int    $days
+	 * @param string     $path
+	 * @param string     $device d|t|m
+	 * @param string|int $period a number of days, or today / yesterday / edited
+	 * @param string     $ch
+	 * @param string     $from   Y-m-d, when $period is custom
+	 * @param string     $to     Y-m-d, when $period is custom
 	 *
 	 * @return array
 	 */
-	public static function data( $path, $device, $days, $ch = '' ) {
+	public static function data( $path, $device, $period, $ch = '', $from = '', $to = '' ) {
 		global $wpdb;
 
-		list( $from, $to ) = FW_VI_Reports::range( $days );
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT id, post_id FROM ' . FW_VI_Installer::table( 'pages' ) . ' WHERE path = %s', $path ) ); // phpcs:ignore WordPress.DB
+		$p   = self::period( $period, $row ? (int) $row->post_id : 0, $from, $to );
+		$out = '' !== $ch
+			? self::data_for_channel( $path, $device, $p['from'], $p['to'], $ch )
+			: self::data_for_page( $row ? (int) $row->id : 0, $path, $device, $p['from'], $p['to'] );
 
-		if ( '' !== $ch ) {
-			return self::data_for_channel( $path, $device, $from, $to, $ch );
-		}
+		return array_merge( $out, $p, array( 'low' => (int) $out['views'] < self::LOW ) );
+	}
 
-		$page = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . FW_VI_Installer::table( 'pages' ) . ' WHERE path = %s', $path ) ); // phpcs:ignore WordPress.DB
+	/**
+	 * @return array
+	 */
+	private static function data_for_page( $page, $path, $device, $from, $to ) {
+		global $wpdb;
+
 		$out  = array(
 			'path'     => $path,
 			'device'   => $device,

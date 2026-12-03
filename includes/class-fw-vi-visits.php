@@ -376,7 +376,8 @@ class FW_VI_Visits {
 
 		FW_VI_Rollup::run();
 
-		$days = isset( $_GET['days'] ) ? max( 1, min( 365, absint( $_GET['days'] ) ) ) : 30;
+		FW_VI_Reports::use_period( FW_VI_Reports::from_request() );
+		$days = FW_VI_Reports::period()['days'];
 		$t    = FW_VI_Installer::table( 'visits' );
 		$rows = $wpdb->get_results( 'SELECT * FROM ' . $t . ' WHERE ' . self::where( self::filters(), $days ) . ' ORDER BY started DESC LIMIT 50000' ); // phpcs:ignore WordPress.DB
 		$path = wp_list_pluck( (array) $wpdb->get_results( 'SELECT id, path FROM ' . FW_VI_Installer::table( 'pages' ) ), 'path', 'id' ); // phpcs:ignore WordPress.DB
@@ -469,7 +470,7 @@ class FW_VI_Visits {
 		<form method="get" class="fw-vi-filters">
 			<input type="hidden" name="page" value="<?php echo esc_attr( FW_VI_Admin_Page::PAGE_SLUG ); ?>">
 			<input type="hidden" name="tab" value="paths">
-			<input type="hidden" name="days" value="<?php echo esc_attr( $days ); ?>">
+			<?php echo FW_VI_Reports::period_inputs(); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 			<label><?php esc_html_e( 'Entry page', 'fw' ); ?>
 				<select name="entry" onchange="this.form.submit()">
 					<option value=""><?php esc_html_e( 'Any', 'fw' ); ?></option>
@@ -519,7 +520,7 @@ class FW_VI_Visits {
 			<?php endif; ?>
 			<span class="fw-vi-muted"><?php printf( esc_html( _n( '%s visit', '%s visits', $total, 'fw' ) ), esc_html( number_format_i18n( $total ) ) ); ?></span>
 			<?php if ( $total ) : ?>
-				<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( add_query_arg( array_merge( array_filter( $f ), array( 'action' => self::EXPORT, 'days' => $days ) ), admin_url( 'admin-post.php' ) ), self::EXPORT ) ); ?>"><span class="dashicons dashicons-download" style="font-size:16px;width:16px;height:16px;vertical-align:-4px"></span> <?php esc_html_e( 'Download CSV', 'fw' ); ?></a>
+				<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( add_query_arg( array_merge( array_filter( $f ), array( 'action' => self::EXPORT ), FW_VI_Reports::period_args() ), admin_url( 'admin-post.php' ) ), self::EXPORT ) ); ?>"><span class="dashicons dashicons-download" style="font-size:16px;width:16px;height:16px;vertical-align:-4px"></span> <?php esc_html_e( 'Download CSV', 'fw' ); ?></a>
 			<?php endif; ?>
 		</form>
 

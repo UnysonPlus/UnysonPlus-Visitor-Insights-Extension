@@ -14,6 +14,27 @@ $manifest['description'] = __(
 /**
  * Changelog ----------------------------------------------------------------
  *
+ * 1.0.17 - One date picker for every report. The 7 / 30 / 90 days and 12
+ *          months links become a button naming the period, which opens quick
+ *          picks (Today, Yesterday, Last 7, 30 and 90 days, Last 12 months, and
+ *          on Heatmaps Since the page was last edited) and a two-month calendar
+ *          for any range the site still keeps, with the days that had visits
+ *          underlined. FW_VI_Reports::from_request() reads `days` (a preset)
+ *          or `from` + `to` once per request and use_period() makes range() and
+ *          previous_range() return it, so every view, the comparison with the
+ *          period before, the report and visit-log CSVs and the links between
+ *          views follow the one choice. Keywords asks Search Console for the
+ *          exact days of a picked day or range.
+ *
+ * 1.0.16 - Heatmap periods: Today, Yesterday and "Since the page was last
+ *          edited" join the 7 / 30 / 90 days and 12 months, in the Heatmaps
+ *          view, the full-screen toolbar and the Live Editor. The last one
+ *          starts on the day the page's post was modified, so the map shows
+ *          only clicks on the layout it has now. Every map now names its
+ *          period and warns when it rests on fewer than 100 page views
+ *          (FW_VI_Heatmaps::LOW), since a thin map shows chance. The REST
+ *          heatmap route's `days` takes a number or today / yesterday / edited.
+ *
  * 1.0.15 - Spreadsheets on the Import / Export screen. Goals, funnels, chart
  *          notes, and the daily rows behind traffic, sources and goal
  *          completions each download as a CSV and load back unchanged, so a
@@ -191,7 +212,7 @@ $manifest['description'] = __(
  *         a live view, and an admin-bar "Heatmap" toggle on the front end.
  */
 
-$manifest['version']    = '1.0.15';
+$manifest['version']    = '1.0.18';
 $manifest['display']    = true;
 $manifest['standalone'] = true;
 $manifest['thumbnail']  = 'thumbnail.svg';

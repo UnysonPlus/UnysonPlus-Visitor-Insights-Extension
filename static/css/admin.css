@@ -2,6 +2,44 @@
 
 .fw-vi { --vi-accent: #2271b1; --vi-soft: #c5d9ed; --vi-line: #dcdcde; --vi-muted: #646970; }
 
+.fw-vi-picker { position: relative; display: inline-block; margin-left: 12px; vertical-align: middle; }
+.fw-vi-picker__btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid #c3c4c7; border-radius: 6px; background: #fff; color: #1d2327; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.fw-vi-picker__btn:hover, .fw-vi-picker__btn[aria-expanded="true"] { border-color: #2271b1; }
+.fw-vi-picker__btn:focus-visible { outline: 2px solid #2271b1; outline-offset: 1px; }
+.fw-vi-picker__btn .dashicons { font-size: 16px; width: 16px; height: 16px; color: #50575e; }
+.fw-vi-picker__pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 100000; display: flex; gap: 20px; padding: 16px; background: #fff; border: 1px solid #dcdcde; border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .15); color: #1d2327; font-size: 13px; text-align: left; }
+.fw-vi-cal { position: relative; }
+.fw-vi-cal__nav { position: absolute; inset: -2px 0 auto 0; display: flex; justify-content: space-between; pointer-events: none; }
+.fw-vi-cal__arrow { pointer-events: auto; width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; font-size: 22px; line-height: 1; color: #1d2327; cursor: pointer; }
+.fw-vi-cal__arrow:hover:not([disabled]) { background: #f0f0f1; }
+.fw-vi-cal__arrow[disabled] { color: #c3c4c7; cursor: default; }
+.fw-vi-cal__months { display: flex; gap: 24px; }
+.fw-vi-cal__title { text-align: center; font-weight: 600; margin: 4px 0 10px; }
+.fw-vi-cal__grid { display: grid; grid-template-columns: repeat(7, 34px); row-gap: 2px; }
+.fw-vi-cal__dow { text-align: center; color: #646970; font-size: 11px; padding-bottom: 4px; }
+.fw-vi-cal__day { height: 32px; border: 0; background: none; border-radius: 0; color: #1d2327; font-size: 13px; cursor: pointer; font-variant-numeric: tabular-nums; position: relative; }
+.fw-vi-cal__day.has-data::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 14px; height: 2px; margin-left: -7px; border-radius: 1px; background: #2271b1; opacity: .55; }
+.fw-vi-cal__day:hover:not([disabled]):not(.is-start):not(.is-end) { background: #f0f6fc; }
+.fw-vi-cal__day:focus-visible { outline: 2px solid #2271b1; outline-offset: -2px; z-index: 1; }
+.fw-vi-cal__day[disabled] { color: #c3c4c7; cursor: default; }
+.fw-vi-cal__day.in-range { background: #e5eff8; }
+.fw-vi-cal__day.is-today { font-weight: 700; }
+.fw-vi-cal__day.is-start, .fw-vi-cal__day.is-end { background: #2271b1; color: #fff; border-radius: 6px; }
+.fw-vi-cal__day.is-start.has-data::after, .fw-vi-cal__day.is-end.has-data::after { background: #fff; }
+.fw-vi-cal__hint, .fw-vi-cal__kept { margin: 10px 0 0; color: #646970; font-size: 12px; max-width: 480px; }
+.fw-vi-cal__kept { margin-top: 2px; }
+.fw-vi-cal__side { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; min-width: 190px; border-left: 1px solid #f0f0f1; padding-left: 16px; }
+.fw-vi-cal__presets { display: flex; flex-direction: column; gap: 4px; }
+.fw-vi-cal__presets a { padding: 6px 10px; border: 1px solid #dcdcde; border-radius: 6px; color: #1d2327; text-decoration: none; }
+.fw-vi-cal__presets a:hover { border-color: #2271b1; color: #2271b1; }
+.fw-vi-cal__presets a.is-active { border-color: #2271b1; background: #f0f6fc; color: #2271b1; font-weight: 600; }
+.fw-vi-cal__actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 900px) {
+	.fw-vi-picker__pop { position: fixed; left: 8px; right: 8px; top: 56px; flex-direction: column; max-height: calc(100vh - 72px); overflow: auto; }
+	.fw-vi-cal__months { flex-direction: column; }
+	.fw-vi-cal__side { border-left: 0; padding-left: 0; }
+}
+
 .fw-vi-range { display: inline-flex; gap: 2px; margin-left: 12px; vertical-align: middle; background: #f0f0f1; border-radius: 6px; padding: 2px; }
 .fw-vi-range a { padding: 4px 10px; border-radius: 4px; text-decoration: none; color: #1d2327; font-size: 13px; }
 .fw-vi-range a.is-active { background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); font-weight: 600; }

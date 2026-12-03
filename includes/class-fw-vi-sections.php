@@ -103,7 +103,8 @@ class FW_VI_Sections {
 				$atts  = isset( $it['atts'] ) && is_array( $it['atts'] ) ? $it['atts'] : array();
 				$id    = isset( $atts['unique_id'] ) ? (string) $atts['unique_id'] : '';
 				$type  = (string) ( $it['shortcode'] ?? $it['type'] ?? '' );
-				$is_s  = 'section' === ( $it['type'] ?? '' ) && 0 === $depth;
+				// A band at the top of the page: a classic Section, or a Div / Container used as one.
+				$is_s  = 0 === $depth && in_array( (string) ( $it['type'] ?? '' ), array( 'section', 'flexbox', 'container' ), true );
 				$own   = $text( $atts );
 				$inner = ! empty( $it['_items'] ) ? $walk( $it['_items'], $is_s ? $id : $section, $depth + 1 ) : '';
 

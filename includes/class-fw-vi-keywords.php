@@ -49,6 +49,14 @@ class FW_VI_Keywords {
 			return array( 'ok' => false, 'reason' => 'off', 'rows' => array() );
 		}
 
+		$p = FW_VI_Reports::period();
+
+		// The fixed ranges end where Search Console's own data ends (it runs two
+		// to three days late); a picked day or range asks for exactly those days.
+		if ( $p && ! ctype_digit( (string) $p['key'] ) ) {
+			return self::console_range( $p['from'], $p['to'], $fresh );
+		}
+
 		$window = FW_SEO_Console::window( $days );
 
 		return self::console_range( $window['start'], $window['end'], $fresh );

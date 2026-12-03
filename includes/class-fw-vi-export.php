@@ -26,7 +26,9 @@ class FW_VI_Export {
 	 * @return string
 	 */
 	public static function url( $type, $days ) {
-		return wp_nonce_url( add_query_arg( array( 'action' => self::ACTION, 'type' => $type, 'days' => (int) $days ), admin_url( 'admin-post.php' ) ), self::ACTION );
+		$period = FW_VI_Reports::period() ? FW_VI_Reports::period_args() : array( 'days' => (int) $days );
+
+		return wp_nonce_url( add_query_arg( array_merge( array( 'action' => self::ACTION, 'type' => $type ), $period ), admin_url( 'admin-post.php' ) ), self::ACTION );
 	}
 
 	/**
@@ -58,7 +60,8 @@ class FW_VI_Export {
 		}
 
 		$type = isset( $_GET['type'] ) ? sanitize_key( wp_unslash( $_GET['type'] ) ) : 'pages';
-		$days = isset( $_GET['days'] ) ? max( 1, min( 730, (int) $_GET['days'] ) ) : 30;
+		FW_VI_Reports::use_period( FW_VI_Reports::from_request() );
+		$days = FW_VI_Reports::period()['days'];
 		$type = in_array( $type, self::TYPES, true ) ? $type : 'pages';
 
 		FW_VI_Rollup::run();
@@ -67,7 +70,7 @@ class FW_VI_Export {
 
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
-		header( 'Content-Disposition: attachment; filename="visitor-insights-' . $type . '-' . wp_date( 'Y-m-d' ) . '.csv"' );
+		header( 'Content-Disposition: attachment; filename="visitor-insights-' . $type . '-' . FW_VI_Reports::period()['from'] . '-to-' . FW_VI_Reports::period()['to'] . '.csv"' );
 
 		$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		fwrite( $out, "\xEF\xBB\xBF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- BOM, so spreadsheet apps read UTF-8
