@@ -10,7 +10,8 @@
  * offers the opt-out control.
  *
  * Rules, in order (vi-core.js `allowed()`):
- *   1. a visitor who opted out is never tracked;
+ *   1. a visitor who opted out is never tracked, nor is a browser of the site
+ *      team's own (FW_VI_Own_Browser);
  *   2. Global Privacy Control, when honoured, means never;
  *   3. a consent plugin speaking the WP Consent API decides through
  *      wp_has_consent( 'statistics-anonymous' ), and its changes apply live;
@@ -52,6 +53,7 @@ class FW_VI_Consent {
 			'gpc'            => (bool) $s['honor_gpc'],
 			'consentApi'     => function_exists( 'wp_has_consent' ),
 			'optOutKey'      => self::OPT_OUT,
+			'ownCookie'      => FW_VI_Own_Browser::enabled() ? FW_VI_Own_Browser::COOKIE : '',
 		);
 	}
 
@@ -71,6 +73,13 @@ class FW_VI_Consent {
 				false,
 				false,
 				'localstorage'
+			);
+			wp_add_cookie_info(
+				FW_VI_Own_Browser::COOKIE,
+				__( 'Visitor Insights', 'fw' ),
+				'functional',
+				__( '400 days', 'fw' ),
+				__( 'Set only for people who can edit this site, so their own visits are not counted. Visitors never get it.', 'fw' )
 			);
 		}
 	}

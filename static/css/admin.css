@@ -97,6 +97,10 @@
 .fw-vi-status .dashicons-yes-alt { color: #00a32a; }
 .fw-vi-status .dashicons-info, .fw-vi-status .dashicons-shield { color: var(--vi-muted); }
 
+/* p.submit has no margin on this screen, and more cards follow the form. */
+.fw-vi-settings-form p.submit { margin-bottom: 32px !important; }
+.fw-vi-card > p:has(+ form) { margin-bottom: 14px; }
+
 .fw-vi-danger { margin-top: 32px; padding: 16px 20px; border: 1px solid #f0b8b8; border-radius: 8px; background: #fff; max-width: 820px; }
 .fw-vi-danger h2 { margin-top: 0; color: #b32d2e; }
 

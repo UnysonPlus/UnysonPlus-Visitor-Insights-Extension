@@ -189,7 +189,7 @@ class FW_VI_Recordings {
 		$ua   = isset( $_SERVER['HTTP_USER_AGENT'] ) ? (string) wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 
 		if ( ! $s['enabled'] || ! $s['recording'] || strlen( $body ) > self::CHUNK_MAX
-			|| FW_VI_Bot_Filter::is_bot( $ua ) || FW_VI_Settings::skip_current_user()
+			|| FW_VI_Bot_Filter::is_bot( $ua ) || FW_VI_Settings::skip_current_user() || FW_VI_Own_Browser::is_own()
 			|| ( isset( $_SERVER['HTTP_SEC_GPC'] ) && '1' === $_SERVER['HTTP_SEC_GPC'] ) ) {
 			return new WP_REST_Response( null, 204 );
 		}

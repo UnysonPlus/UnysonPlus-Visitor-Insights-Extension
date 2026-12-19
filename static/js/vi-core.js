@@ -71,7 +71,15 @@
 		return v < 768 ? 'm' : (v < 1025 ? 't' : 'd');
 	}
 
+	/** A browser of the site team's own: a cookie set when an editor logs in (FW_VI_Own_Browser). */
+	function ownBrowser() {
+		return !!K.ownCookie && ('; ' + d.cookie + ';').indexOf('; ' + K.ownCookie + '=1;') > -1;
+	}
+
 	function optedOut() {
+		if (ownBrowser()) {
+			return true;
+		}
 		try {
 			return w.localStorage.getItem(K.optOutKey || 'upvi_optout') === '1';
 		} catch (e) {

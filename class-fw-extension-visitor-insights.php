@@ -28,6 +28,7 @@ class FW_Extension_Visitor_Insights extends FW_Extension {
 		$dir = dirname( __FILE__ ) . '/includes/';
 
 		require_once $dir . 'class-fw-vi-settings.php';
+		require_once $dir . 'class-fw-vi-own-browser.php';
 		require_once $dir . 'class-fw-vi-installer.php';
 		require_once $dir . 'class-fw-vi-bot-filter.php';
 		require_once $dir . 'class-fw-vi-geo.php';
@@ -73,6 +74,7 @@ class FW_Extension_Visitor_Insights extends FW_Extension {
 		new FW_VI_Retention();
 		new FW_VI_REST();
 		new FW_VI_Consent( $this );
+		new FW_VI_Own_Browser();
 		new FW_VI_Privacy();
 		new FW_VI_Element_IDs();
 		new FW_VI_Front( $this );

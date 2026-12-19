@@ -81,6 +81,10 @@
 		if (w.navigator.globalPrivacyControl) {
 			return false;
 		}
+		var own = C.consent && C.consent.ownCookie;
+		if (own && ('; ' + d.cookie + ';').indexOf('; ' + own + '=1;') > -1) {
+			return false; // the site team's own browser
+		}
 		try {
 			if (w.localStorage.getItem((C.consent && C.consent.optOutKey) || 'upvi_optout') === '1') {
 				return false;

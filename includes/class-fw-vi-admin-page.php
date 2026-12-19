@@ -280,6 +280,12 @@ class FW_VI_Admin_Page {
 			$this->redirect( self::url( 'settings' ) );
 		}
 
+		$message = FW_VI_Own_Browser::handle( $action );
+		if ( null !== $message ) {
+			$this->notice( 'success', esc_html( $message ) );
+			$this->redirect( self::url( 'settings' ) );
+		}
+
 		if ( 'retest' === $action ) {
 			FW_VI_Collector::maybe_write_config( true );
 			$this->notice( 'success', __( 'Collector checked.', 'fw' ) );
@@ -506,7 +512,7 @@ class FW_VI_Admin_Page {
 		?>
 		<div class="fw-vi-empty">
 			<h2><?php esc_html_e( 'No visits recorded yet', 'fw' ); ?></h2>
-			<p><?php esc_html_e( 'Visitor Insights is collecting. Your own visits are not counted while you are logged in as an editor, so open your site in a private window to see the first page view appear here within a minute or two.', 'fw' ); ?></p>
+			<p><?php esc_html_e( 'Visitor Insights is collecting. Visits from the browser you log in with are not counted, so open your site in a private window to see the first page view appear here within a minute or two.', 'fw' ); ?></p>
 			<p class="description"><?php echo esc_html( 'direct' === get_option( FW_VI_Collector::OPT_ENDPOINT ) ? __( 'Collector: direct (fast path).', 'fw' ) : __( 'Collector: REST fallback (the direct collector is not reachable on this server).', 'fw' ) ); ?></p>
 		</div>
 		<?php
@@ -1005,7 +1011,9 @@ class FW_VI_Admin_Page {
 			<?php endif; ?>
 		</div>
 
-		<form method="post" action="<?php echo esc_url( self::url( 'settings' ) ); ?>">
+		<?php FW_VI_Own_Browser::render( self::url( 'settings' ), self::NONCE ); ?>
+
+		<form method="post" class="fw-vi-settings-form" action="<?php echo esc_url( self::url( 'settings' ) ); ?>">
 			<?php wp_nonce_field( self::NONCE ); ?>
 			<input type="hidden" name="fw_vi_action" value="save_settings" />
 			<?php echo fw()->backend->render_options( $schema, $values ); // phpcs:ignore WordPress.Security.EscapeOutput ?>

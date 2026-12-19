@@ -14,6 +14,15 @@ $manifest['description'] = __(
 /**
  * Changelog ----------------------------------------------------------------
  *
+ * 1.0.19 - Your own visits stay out after you log out. A browser used by
+ *          someone who can edit content is remembered in a cookie (upvi_own,
+ *          FW_VI_Own_Browser) and its page views, clicks, recordings, forms,
+ *          orders, searches and 404s are not counted from then on, logged in or
+ *          not. Settings shows the state of the browser in use and turns it on
+ *          or off. Visitors never get the cookie, and it never changes a page's
+ *          HTML, so page caches stay correct. Not applied when "Logged-in
+ *          users" tracks everyone.
+ *
  * 1.0.17 - One date picker for every report. The 7 / 30 / 90 days and 12
  *          months links become a button naming the period, which opens quick
  *          picks (Today, Yesterday, Last 7, 30 and 90 days, Last 12 months, and
@@ -212,7 +221,7 @@ $manifest['description'] = __(
  *         a live view, and an admin-bar "Heatmap" toggle on the front end.
  */
 
-$manifest['version']    = '1.0.18';
+$manifest['version']    = '1.0.19';
 $manifest['display']    = true;
 $manifest['standalone'] = true;
 $manifest['thumbnail']  = 'thumbnail.svg';
